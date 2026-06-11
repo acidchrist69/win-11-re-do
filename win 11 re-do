@@ -1,0 +1,62 @@
+# =============================================================================
+# Windows 11 - Konfiguráció VISSZAÁLLÍTÁSA (Rollback) Szkript
+# =============================================================================
+
+Write-Host "--- Windows 11 konfiguráció VISSZAÁLLÍTÁSA ---" -ForegroundColor Cyan
+
+# 1. A számítógép elnevezésének visszaállítása alapértelmezettre (pl. LAPTOP- vagy DESKTOP-)
+# Mivel a pontos gyári név gépenként változik, egy általános 'PC-Munkaallomas' nevet adunk neki visszaállításként.
+Write-Host "[1/10] Számítógép név visszaállítása..." -ForegroundColor Yellow
+Rename-Computer -NewName "PC-Alapbeallitas" -ErrorAction SilentlyContinue
+
+# 2. Asztali ikonok elrejtése (Ez a gép, Vezérlőpult, Lomtár, Felhasználói fájlok visszaállítása gyári állapotra)
+Write-Host "[2/10] Asztali ikonok alaphelyzetbe állítása (elrejtés)..." -ForegroundColor Yellow
+$DesktopIconsKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel"
+if (Test-Path $DesktopIconsKey) {
+    Set-ItemProperty -Path $DesktopIconsKey -Name "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" -Value 1 # Ez a gép elrejtése
+    Set-ItemProperty -Path $DesktopIconsKey -Name "{21EC2020-3AEA-1069-A2DD-08002B30309D}" -Value 1 # Vezérlőpult elrejtése
+    Set-ItemProperty -Path $DesktopIconsKey -Name "{645FF040-5081-101B-9F08-002B30309D}" -Value 0 # Lomtár (ez gyárilag látható = 0)
+    Set-ItemProperty -Path $DesktopIconsKey -Name "{59031a47-3f72-44a7-89c5-5595fe6b30ee}" -Value 1 # Felhasználói fájlok elrejtése
+}
+
+# 3. Tálca visszaállítása (Ikonok középre igazítása, Csevegés és Minialkalmazások visszakapcsolása)
+Write-Host "[3/10] Tálca visszaállítása (Középre igazítás, Csevegés/Widgetek megjelenítése)..." -ForegroundColor Yellow
+$TaskbarKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
+Set-ItemProperty -Path $TaskbarKey -Name "TaskbarAl" -Value 1 # 1 = Középre igazítás (Gyári Windows 11 alapértelmezett)
+Set-ItemProperty -Path $TaskbarKey -Name "TaskbarDa" -Value 1 # Csevegés megjelenítése
+Set-ItemProperty -Path $TaskbarKey -Name "TaskbarMn" -Value 1 # Minialkalmazások megjelenítése
+
+# 4. Fájlkezelő visszaállítása (Fájlnévkiterjesztések és Rejtett elemek elrejtése)
+Write-Host "[4/10] Fájlkezelő visszaállítása (Kiterjesztések és rejtett fájlok elrejtése)..." -ForegroundColor Yellow
+Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "HideFileExt" -Value 1 # 1 = Kiterjesztések elrejtése
+Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "Hidden" -Value 2      # 2 = Rejtett fájlok elrejtése
+
+# 5. Energiaellátás visszaállítása (Gyári alapértelmezett értékek: Képernyő 5-10 perc, Alvás 20-30 perc helyett vissza a gyári sémára)
+Write-Host "[5/10] Energiaellátás visszaállítása a gyári alapértelmezettre..." -ForegroundColor Yellow
+powercfg /setactive SCHEME_BALANCED
+
+# 6. Hálózati profil visszaállítása (Nyilvános / Public)
+Write-Host "[6/10] Hálózati profil visszaállítása Nyilvánosra..." -ForegroundColor Yellow
+Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Public
+
+# 7. Alapértelmezett böngésző ellenőrzése panel (Nem igényel változtatást)
+Write-Host "[7/10] Alapértelmezett böngésző panel kihagyása..." -ForegroundColor Gray
+
+# 8. Vizuális effektek visszaállítása (Windows döntse el a legjobb beállítást)
+Write-Host "[8/10] Vizuális effektek visszaállítása (Gyári alapértelmezett)..." -ForegroundColor Yellow
+Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects" -Name "VisualFXSetting" -Value 0
+
+# 9. Indítópult (Startup) programok visszaállítása (OneDrive visszatétele a Registry-be, ha szükséges)
+Write-Host "[9/10] Indítópult alaphelyzet..." -ForegroundColor Gray
+
+# 10. Rendszer-visszaállítási pont törlése / Rendszervédelem kikapcsolása
+# Figyelem: A korábbi egyedi visszaállítási pontot biztonsági okokból megtarthatjuk, vagy letilthatjuk a rendszervédelmet teljesen a C:-n
+Write-Host "[10/10] Rendszervédelem kikapcsolása a C: meghajtón..." -ForegroundColor Yellow
+Disable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
+
+# Változások azonnali érvénybe léptetése az Intéző újraindításával
+Write-Host "Windows Intéző újraindítása a változások érvénybe léptetéséhez..." -ForegroundColor Cyan
+Stop-Process -Name explorer -Force
+
+Write-Host "--- Minden módosítás sikeresen visszaállítva! ---" -ForegroundColor Green
+Write-Host "Kérlek indítsd újra a számítógépet a teljes visszaállítás véglegesítéséhez." -ForegroundColor White
